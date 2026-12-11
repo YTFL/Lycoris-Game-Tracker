@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.1.1] - 2026-12-11
+
+### Changed
+- **Regularized Bradley-Terry Rankings & Swiss Matchmaking**:
+  - Replaced sequential Elo updates in `RankingsNotifier` with a synchronous (Jacobi) Regularized Bradley-Terry solver (`_recomputeRatings`) that recomputes all ratings globally from `comparisonHistory` so rankings are 100% order-independent.
+  - Preserved personal-rating seeding (`_seedElo`) as the regularization prior and paired it with Swiss matchmaking for balanced comparisons.
+  - Expanded unit test coverage in `test/unit/rankings_algorithm_test.dart` for order-independence, convergence, and matchmaking behavior.
+- **Hide Already-Added Games & DLCs by Default**:
+  - Enabled **Hide games already in library** (`_hideInLibrary = true`) by default on `GameSearchScreen`.
+  - Filtered out already-added DLCs (case-insensitive trimmed title match against `additionalExpenses`) from IGDB DLC suggestions in `AddDlcDialog`.
+
 ## [1.1.0] - 2026-11-25
 
 ### Added
@@ -123,5 +134,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Comprehensive documentation suite: [RELEASE_NOTES.md](RELEASE_NOTES.md), [CONTRIBUTING.md](CONTRIBUTING.md), [README.md](README.md).
   - Standardized GitHub issue templates and PR template.
 
+[1.1.1]: https://github.com/YTFL/Lycoris-Game-Tracker/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/YTFL/Lycoris-Game-Tracker/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/YTFL/Lycoris-Game-Tracker/releases/tag/v1.0.0
