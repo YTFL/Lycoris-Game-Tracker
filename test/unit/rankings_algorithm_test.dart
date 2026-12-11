@@ -188,13 +188,17 @@ void main() {
     });
   });
 
-  group('Elo Algorithm & Matchmaking Notifier Tests', () {
-    test('calculateTargetComparisons caps at N * log2(N)', () {
+  group('Bradley-Terry & Matchmaking Notifier Tests', () {
+    test('calculateTargetComparisons uses Swiss-round scaling with boundary guards', () {
       final notifier = RankingsNotifier(repo, [], null);
-      expect(notifier.calculateTargetComparisons(2), equals(2));
-      expect(notifier.calculateTargetComparisons(4), equals(8));
-      // 10 * log2(10) = 10 * 3.3219 = 33.22 -> ceil = 34
-      expect(notifier.calculateTargetComparisons(10), equals(34));
+      expect(notifier.calculateTargetComparisons(0), equals(0));
+      expect(notifier.calculateTargetComparisons(1), equals(0));
+      expect(notifier.calculateTargetComparisons(2), equals(1));
+      expect(notifier.calculateTargetComparisons(3), equals(3));
+      expect(notifier.calculateTargetComparisons(4), equals(6));
+      expect(notifier.calculateTargetComparisons(11), equals(25));
+      expect(notifier.calculateTargetComparisons(20), equals(60));
+      expect(notifier.calculateTargetComparisons(50), equals(175));
     });
 
     test('Game A win increases A rating and decreases B rating', () async {
@@ -500,19 +504,171 @@ void main() {
       notifier.startRankNewGames();
 
       expect(notifier.state.isComparisonActive, isTrue);
-      expect(notifier.state.totalComparisonsInSession, greaterThanOrEqualTo(5));
+      expect(notifier.state.totalComparisonsInSession, equals(4));
 
-      // Play 4 comparisons
-      for (int step = 0; step < 4; step++) {
+      // Play 3 comparisons — session must stay active past 3 comparisons
+      for (int step = 0; step < 3; step++) {
         if (!notifier.state.isComparisonActive) break;
         await notifier.recordChoice(RankingChoice.aWins);
       }
 
-      // The new game should have reached comparisonCount = 4 and session should still be active
-      final newGameData = notifier.state.rankingDataMap['igdb_999']!;
-      expect(newGameData.comparisonCount, equals(4));
-      // Crucial: The session did NOT abort early at 3 comparisons!
+      // The new game should have reached comparisonCount = 3 and session should still be active
+      expect(notifier.state.rankingDataMap['igdb_999']!.comparisonCount, equals(3));
       expect(notifier.state.isComparisonActive, isTrue);
+
+      // 4th comparison completes the session
+      await notifier.recordChoice(RankingChoice.aWins);
+      expect(notifier.state.rankingDataMap['igdb_999']!.comparisonCount, equals(4));
+      expect(notifier.state.isComparisonActive, isFalse);
+    });
+
+    test('skipComparison advances progress and never returns the skipped pair in the session', () {
+      final games = List.generate(3, (i) {
+        return GameEntry(
+          id: 'g_$i',
+          igdbId: 200 + i,
+          title: 'Game $i',
+          genres: [],
+          storefront: Storefront.steam,
+          status: GameStatus.completed,
+          totalMinutesPlayed: 100,
+          addedAt: DateTime.now(),
+          updatedAt: DateTime.now(),
+        );
+      });
+
+      final notifier = RankingsNotifier(repo, games, null);
+      notifier.startInitialRanking();
+
+      expect(notifier.state.isComparisonActive, isTrue);
+      expect(notifier.state.currentComparisonIndex, equals(1));
+      expect(notifier.state.totalComparisonsInSession, equals(3));
+
+      String normPair(RankingComparison c) {
+        final a = c.gameA.canonicalKey;
+        final b = c.gameB.canonicalKey;
+        return a.compareTo(b) < 0 ? '$a|$b' : '$b|$a';
+      }
+
+      final seenSkipped = <String>{};
+      seenSkipped.add(normPair(notifier.state.currentComparison!));
+
+      // Skip 1st pair -> index becomes 2, new unique pair shown
+      notifier.skipComparison();
+      expect(notifier.state.isComparisonActive, isTrue);
+      expect(notifier.state.currentComparisonIndex, equals(2));
+      expect(seenSkipped.add(normPair(notifier.state.currentComparison!)), isTrue);
+
+      // Skip 2nd pair -> index becomes 3, 3rd unique pair shown
+      notifier.skipComparison();
+      expect(notifier.state.isComparisonActive, isTrue);
+      expect(notifier.state.currentComparisonIndex, equals(3));
+      expect(seenSkipped.add(normPair(notifier.state.currentComparison!)), isTrue);
+
+      // Skip 3rd pair -> reaches session end and finishes cleanly
+      notifier.skipComparison();
+      expect(notifier.state.isComparisonActive, isFalse);
+      expect(notifier.state.currentComparison, isNull);
+      expect(notifier.state.comparisonHistory, isEmpty);
+    });
+
+    test('onlyNewGames pairs new games with calibrated anchors instead of New vs New', () async {
+      final games = [
+        for (int i = 0; i < 6; i++)
+          GameEntry(
+            id: 'cal_$i',
+            igdbId: 300 + i,
+            title: 'Calibrated $i',
+            genres: [],
+            storefront: Storefront.steam,
+            status: GameStatus.completed,
+            personalRating: 10.0, // seeded at 1600
+            totalMinutesPlayed: 300,
+            addedAt: DateTime.now(),
+            updatedAt: DateTime.now(),
+          ),
+        for (int i = 0; i < 2; i++)
+          GameEntry(
+            id: 'new_$i',
+            igdbId: 400 + i,
+            title: 'New $i',
+            genres: [],
+            storefront: Storefront.steam,
+            status: GameStatus.completed,
+            personalRating: 0.0, // seeded at 1200 (400 Elo away from 1600)
+            totalMinutesPlayed: 100,
+            addedAt: DateTime.now(),
+            updatedAt: DateTime.now(),
+          ),
+      ];
+
+      for (int i = 0; i < 6; i++) {
+        await repo.saveRanking(
+          GameRankingData(
+            canonicalKey: 'igdb_${300 + i}',
+            eloRating: 1580.0 + (i * 5),
+            comparisonCount: 5,
+          ),
+        );
+      }
+
+      final notifier = RankingsNotifier(repo, games, null);
+      notifier.startRankNewGames();
+
+      final pair = notifier.state.currentComparison!;
+      final cA = notifier.state.rankingDataMap[pair.gameA.canonicalKey]!.comparisonCount;
+      final cB = notifier.state.rankingDataMap[pair.gameB.canonicalKey]!.comparisonCount;
+
+      // One must be a new game (count == 0) and the other a calibrated anchor (count == 5)
+      expect((cA == 0 && cB == 5) || (cB == 0 && cA == 5), isTrue);
+    });
+
+    test('Bradley-Terry updates ratings retroactively when an earlier opponent proves stronger', () async {
+      final games = List.generate(3, (i) {
+        return GameEntry(
+          id: 'g_$i',
+          igdbId: 500 + i,
+          title: 'Game $i',
+          genres: [],
+          storefront: Storefront.steam,
+          status: GameStatus.completed,
+          totalMinutesPlayed: 100,
+          addedAt: DateTime.now(),
+          updatedAt: DateTime.now(),
+        );
+      });
+
+      final notifier = RankingsNotifier(repo, games, null);
+      notifier.startInitialRanking();
+
+      // Match 1: A beats B
+      final firstPair = notifier.state.currentComparison!;
+      final keyA = firstPair.gameA.canonicalKey;
+      final keyB = firstPair.gameB.canonicalKey;
+      await notifier.recordChoice(RankingChoice.aWins);
+
+      final eloAAfterFirst = notifier.state.rankingDataMap[keyA]!.eloRating;
+
+      // Force next comparison to be B vs C where B wins
+      final keyC = games
+          .map((g) => 'igdb_${g.igdbId}')
+          .firstWhere((k) => k != keyA && k != keyB);
+      // Play remaining matches until B beats C
+      while (notifier.state.isComparisonActive && notifier.state.currentComparison != null) {
+        final cur = notifier.state.currentComparison!;
+        final curA = cur.gameA.canonicalKey;
+        final curB = cur.gameB.canonicalKey;
+        if ((curA == keyB && curB == keyC) || (curA == keyC && curB == keyB)) {
+          await notifier.recordChoice(curA == keyB ? RankingChoice.aWins : RankingChoice.bWins);
+          break;
+        } else {
+          notifier.skipComparison();
+        }
+      }
+
+      // Because B beat C, A's earlier win over B is now worth more -> A's Elo rose retroactively
+      final eloAAfterSecond = notifier.state.rankingDataMap[keyA]!.eloRating;
+      expect(eloAAfterSecond, greaterThan(eloAAfterFirst));
     });
   });
 }
