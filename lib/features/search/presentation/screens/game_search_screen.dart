@@ -22,7 +22,7 @@ class _GameSearchScreenState extends ConsumerState<GameSearchScreen> {
 
   bool _isSearching = false;
   bool _baseGamesOnly = true;
-  bool _hideInLibrary = false;
+  bool _hideInLibrary = true;
   List<IGDBSearchResult> _searchResults = [];
 
   @override
