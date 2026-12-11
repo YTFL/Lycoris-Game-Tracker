@@ -81,9 +81,15 @@ class _AddDlcDialogState extends ConsumerState<AddDlcDialog> {
       final igdbService = ref.read(igdbServiceProvider);
       final dlcs = await igdbService.fetchGameDlcs(widget.game.igdbId);
       if (mounted) {
+        final addedDlcTitles = widget.game.additionalExpenses
+            .map((e) => e.title.trim().toLowerCase())
+            .toSet();
+        final availableDlcs = dlcs
+            .where((dlc) => !addedDlcTitles.contains(dlc.title.trim().toLowerCase()))
+            .toList();
         setState(() {
-          _allDlcs = dlcs;
-          _filteredDlcs = dlcs;
+          _allDlcs = availableDlcs;
+          _filteredDlcs = availableDlcs;
           _isLoadingDlcs = false;
         });
       }
