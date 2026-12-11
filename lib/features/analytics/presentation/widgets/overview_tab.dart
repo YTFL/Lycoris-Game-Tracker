@@ -153,6 +153,36 @@ class OverviewTab extends StatelessWidget {
             ),
           ],
         ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: _buildMetricTile(
+                context: context,
+                title: 'Total Avg Cost / Hour',
+                value: state.totalMinutesPlayed > 0
+                    ? '${CurrencyHelper.format(state.totalAverageCostPerHour, currencyCode: state.primaryCurrency)}/hr'
+                    : 'N/A',
+                subtitle: 'Includes unplayed & all spend',
+                icon: Icons.payments_outlined,
+                accentColor: colorScheme.secondary,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _buildMetricTile(
+                context: context,
+                title: 'Paid Only Cost / Hour',
+                value: state.paidOnlyCostPerHour != null
+                    ? '${CurrencyHelper.format(state.paidOnlyCostPerHour!, currencyCode: state.primaryCurrency)}/hr'
+                    : 'N/A',
+                subtitle: 'Excludes free played games',
+                icon: Icons.paid_outlined,
+                accentColor: colorScheme.tertiary,
+              ),
+            ),
+          ],
+        ),
 
         const SizedBox(height: 20),
 

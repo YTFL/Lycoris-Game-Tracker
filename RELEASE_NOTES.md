@@ -8,7 +8,7 @@
 
 ## Overview
 
-Lycoris **v1.1.1** is a targeted patch release upgrading the game rankings engine from sequential Elo to an order-independent **Regularized Bradley-Terry** model with **Swiss matchmaking**, and hiding already-added games and DLCs from search and DLC suggestion results by default.
+Lycoris **v1.1.1** is a targeted patch release upgrading the game rankings engine from sequential Elo to an order-independent **Regularized Bradley-Terry** model with **Swiss matchmaking**, hiding already-added games and DLCs from search and DLC suggestion results by default, and adding **Total Avg Cost / Hour** and **Paid Only Cost / Hour** metrics to the Analytics Overview tab.
 
 ---
 
@@ -28,3 +28,11 @@ Lycoris **v1.1.1** is a targeted patch release upgrading the game rankings engin
   - `GameSearchScreen` now enables the **Hide games already in library** filter by default so search results focus on games not yet in your collection.
 - **Filter Already-Added DLCs**:
   - `AddDlcDialog` now filters out DLCs whose title already exists in the game's `additionalExpenses` (case-insensitive, trimmed), preventing duplicate DLC suggestions.
+
+---
+
+### 3. Analytics Overview Cost/Hour Metrics
+- **Total Avg Cost / Hour**:
+  - Added a **Total Avg Cost / Hour** metric tile to the Analytics **Overview** tab (`Quick Health & Balance`) that divides your overall total spend (including unplayed backlog games) by total playtime hours.
+- **Paid Only Cost / Hour**:
+  - Added a **Paid Only Cost / Hour** metric tile that excludes free played games (`totalSpent == 0`), while still counting games whose base price was free if you spent money on DLCs or additional expenses.

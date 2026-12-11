@@ -234,6 +234,8 @@ class AnalyticsEngine {
     double totalInvested = 0.0;
     int playedMinutes = 0;
     double playedSpend = 0.0;
+    int paidPlayedMinutes = 0;
+    double paidPlayedSpend = 0.0;
 
     for (final game in games) {
       final spend = convertGameSpend(game);
@@ -243,12 +245,21 @@ class AnalyticsEngine {
       if (game.totalMinutesPlayed > 0) {
         playedMinutes += game.totalMinutesPlayed;
         playedSpend += spend;
+
+        if (game.totalSpent > 0.0) {
+          paidPlayedMinutes += game.totalMinutesPlayed;
+          paidPlayedSpend += spend;
+        }
       }
     }
 
     final playedGames = games.where((g) => g.totalMinutesPlayed > 0).toList();
     final averageCostPerHour =
         playedMinutes > 0 ? (playedSpend / (playedMinutes / 60.0)) : 0.0;
+    final totalAverageCostPerHour =
+        totalMinutesPlayed > 0 ? (totalInvested / (totalMinutesPlayed / 60.0)) : 0.0;
+    final paidOnlyCostPerHour =
+        paidPlayedMinutes > 0 ? (paidPlayedSpend / (paidPlayedMinutes / 60.0)) : null;
 
     final playedHoursList =
         playedGames.map((g) => g.totalMinutesPlayed / 60.0).toList();
@@ -541,6 +552,8 @@ class AnalyticsEngine {
       totalMinutesPlayed: totalMinutesPlayed,
       totalInvested: totalInvested,
       averageCostPerHour: averageCostPerHour,
+      totalAverageCostPerHour: totalAverageCostPerHour,
+      paidOnlyCostPerHour: paidOnlyCostPerHour,
       averagePlaytimeHours: averagePlaytimeHours,
       medianPlaytimeHours: medianPlaytimeHours,
       top3GamesSharePercent: top3GamesSharePercent,

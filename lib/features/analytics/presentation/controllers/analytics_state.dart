@@ -116,6 +116,8 @@ class AnalyticsState {
   final int totalMinutesPlayed;
   final double totalInvested;
   final double averageCostPerHour;
+  final double totalAverageCostPerHour;
+  final double? paidOnlyCostPerHour;
   final double averagePlaytimeHours;
   final double medianPlaytimeHours;
   final double top3GamesSharePercent;
@@ -163,6 +165,8 @@ class AnalyticsState {
     this.totalMinutesPlayed = 0,
     this.totalInvested = 0.0,
     this.averageCostPerHour = 0.0,
+    this.totalAverageCostPerHour = 0.0,
+    this.paidOnlyCostPerHour,
     this.averagePlaytimeHours = 0.0,
     this.medianPlaytimeHours = 0.0,
     this.top3GamesSharePercent = 0.0,
@@ -207,6 +211,8 @@ class AnalyticsState {
     int? totalMinutesPlayed,
     double? totalInvested,
     double? averageCostPerHour,
+    double? totalAverageCostPerHour,
+    double? paidOnlyCostPerHour,
     double? averagePlaytimeHours,
     double? medianPlaytimeHours,
     double? top3GamesSharePercent,
@@ -246,6 +252,8 @@ class AnalyticsState {
       totalMinutesPlayed: totalMinutesPlayed ?? this.totalMinutesPlayed,
       totalInvested: totalInvested ?? this.totalInvested,
       averageCostPerHour: averageCostPerHour ?? this.averageCostPerHour,
+      totalAverageCostPerHour: totalAverageCostPerHour ?? this.totalAverageCostPerHour,
+      paidOnlyCostPerHour: paidOnlyCostPerHour ?? this.paidOnlyCostPerHour,
       averagePlaytimeHours: averagePlaytimeHours ?? this.averagePlaytimeHours,
       medianPlaytimeHours: medianPlaytimeHours ?? this.medianPlaytimeHours,
       top3GamesSharePercent: top3GamesSharePercent ?? this.top3GamesSharePercent,

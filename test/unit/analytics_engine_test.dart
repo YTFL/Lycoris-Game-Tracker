@@ -392,5 +392,89 @@ void main() {
       expect(dlc.releaseDate, isNotNull);
       expect(dlc.coverBigUrl, contains('co6w9z'));
     });
+
+    test('totalAverageCostPerHour includes unplayed games and overall spend', () {
+      final now = DateTime.now();
+      final games = [
+        GameEntry(
+          id: '1',
+          igdbId: 1,
+          title: 'Played Game',
+          genres: ['RPG'],
+          storefront: Storefront.steam,
+          status: GameStatus.completed,
+          totalMinutesPlayed: 600, // 10 hours
+          basePrice: 20.0,
+          addedAt: now,
+          updatedAt: now,
+        ),
+        GameEntry(
+          id: '2',
+          igdbId: 2,
+          title: 'Unplayed Backlog Game',
+          genres: ['Action'],
+          storefront: Storefront.steam,
+          status: GameStatus.backlog,
+          totalMinutesPlayed: 0, // 0 hours
+          basePrice: 30.0,
+          addedAt: now,
+          updatedAt: now,
+        ),
+      ];
+
+      final state = AnalyticsEngine.compute(
+        games: games,
+        primaryCurrency: 'USD',
+        exchangeRates: null,
+        currentTab: AnalyticsTab.overview,
+      );
+
+      expect(state.totalInvested, closeTo(50.0, 0.001));
+      expect(state.averageCostPerHour, closeTo(2.0, 0.001)); // 20 / 10h
+      expect(state.totalAverageCostPerHour, closeTo(5.0, 0.001)); // 50 / 10h
+    });
+
+    test('paidOnlyCostPerHour excludes free games but includes free base games with paid DLC', () {
+      final now = DateTime.now();
+      final games = [
+        GameEntry(
+          id: '1',
+          igdbId: 1,
+          title: 'Free Game',
+          genres: ['Action'],
+          storefront: Storefront.steam,
+          status: GameStatus.playing,
+          totalMinutesPlayed: 600, // 10 hours
+          basePrice: 0.0,
+          addedAt: now,
+          updatedAt: now,
+        ),
+        GameEntry(
+          id: '2',
+          igdbId: 2,
+          title: 'Free Base + Paid DLC',
+          genres: ['RPG'],
+          storefront: Storefront.steam,
+          status: GameStatus.completed,
+          totalMinutesPlayed: 600, // 10 hours
+          basePrice: 0.0,
+          additionalExpenses: [
+            AdditionalExpense(id: 'dlc1', title: 'Season Pass', amount: 30.0, date: now),
+          ],
+          addedAt: now,
+          updatedAt: now,
+        ),
+      ];
+
+      final state = AnalyticsEngine.compute(
+        games: games,
+        primaryCurrency: 'USD',
+        exchangeRates: null,
+        currentTab: AnalyticsTab.overview,
+      );
+
+      expect(state.averageCostPerHour, closeTo(1.5, 0.001)); // 30 / 20h
+      expect(state.paidOnlyCostPerHour, closeTo(3.0, 0.001)); // 30 / 10h
+    });
   });
 }

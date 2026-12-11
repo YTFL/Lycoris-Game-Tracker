@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.1.1] - 2026-12-11
 
+### Added
+- **Additional Analytics Overview Cost/Hour Metrics**:
+  - Added **Total Avg Cost / Hour** (`totalAverageCostPerHour`) in `AnalyticsEngine` and `OverviewTab`, dividing total overall spend (`totalInvested`, including unplayed games) by total hours played.
+  - Added **Paid Only Cost / Hour** (`paidOnlyCostPerHour`) in `AnalyticsEngine` and `OverviewTab`, excluding free played games (`totalSpent <= 0`) while still counting free base games with paid DLC/additional expenses (`totalSpent > 0`).
+  - Added unit tests in `test/unit/analytics_engine_test.dart` covering both new metrics.
+
 ### Changed
 - **Regularized Bradley-Terry Rankings & Swiss Matchmaking**:
   - Replaced sequential Elo updates in `RankingsNotifier` with a synchronous (Jacobi) Regularized Bradley-Terry solver (`_recomputeRatings`) that recomputes all ratings globally from `comparisonHistory` so rankings are 100% order-independent.
