@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
+import '../../analytics/data/lycoris_net_repository.dart';
 import '../../tracker/domain/models/game_entry.dart';
 import 'drive_sync_service.dart';
 import 'offline_backup_service.dart';
@@ -11,6 +12,7 @@ class BackupCoordinator {
   final OfflineBackupService _offlineService;
   final DriveSyncService _driveService;
   final Box<GameEntry> _gamesBox;
+  final LycorisNetRepository? _lycorisNetRepository;
 
   StreamSubscription<BoxEvent>? _subscription;
   Timer? _debounceTimer;
@@ -24,6 +26,7 @@ class BackupCoordinator {
     required this._offlineService,
     required this._driveService,
     required this._gamesBox,
+    this._lycorisNetRepository,
   });
 
   /// Start listening to Hive database mutations
@@ -91,6 +94,7 @@ class BackupCoordinator {
       final offlineSuccess = await _offlineService.createBackup(
         directoryPath: folderPath,
         box: _gamesBox,
+        lycorisNetRepository: _lycorisNetRepository,
       );
 
       final now = DateTime.now();
@@ -104,6 +108,7 @@ class BackupCoordinator {
         final driveSuccess = await _driveService.backupToDrive(
           _gamesBox,
           interactiveIfNeeded: false,
+          lycorisNetRepository: _lycorisNetRepository,
         );
 
         if (driveSuccess) {

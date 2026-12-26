@@ -10,6 +10,7 @@ class HiveRegistrar {
   static const String settingsBoxName = 'app_settings';
   static const String metadataCacheBoxName = 'igdb_cache';
   static const String rankingsBoxName = 'game_rankings';
+  static const String lycorisNetBoxName = 'lycoris_net';
 
   static Future<void> init() async {
     await Hive.initFlutter();
@@ -33,10 +34,12 @@ class HiveRegistrar {
     await Hive.openBox<dynamic>(settingsBoxName);
     await Hive.openBox<dynamic>(metadataCacheBoxName);
     await Hive.openBox<dynamic>(rankingsBoxName);
+    await Hive.openBox<dynamic>(lycorisNetBoxName);
   }
 
   static Box<GameEntry> get gamesBox => Hive.box<GameEntry>(gamesBoxName);
   static Box<dynamic> get settingsBox => Hive.box<dynamic>(settingsBoxName);
   static Box<dynamic> get metadataCacheBox => Hive.box<dynamic>(metadataCacheBoxName);
   static Box<dynamic> get rankingsBox => Hive.box<dynamic>(rankingsBoxName);
+  static Box<dynamic> get lycorisNetBox => Hive.box<dynamic>(lycorisNetBoxName);
 }

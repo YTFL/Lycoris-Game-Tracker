@@ -5,8 +5,9 @@ import '../../../../core/utils/currency_helper.dart';
 import '../../../tracker/domain/models/game_status.dart';
 import '../../../tracker/presentation/screens/dossier_screen.dart';
 import '../../domain/models/backlog_recommendation.dart';
-import '../controllers/analytics_notifier.dart';
 import '../controllers/analytics_state.dart';
+import '../controllers/lycoris_net_notifier.dart';
+import 'lycoris_net_insights_sheet.dart';
 
 class BacklogPipelineTab extends ConsumerWidget {
   final AnalyticsState state;
@@ -44,7 +45,8 @@ class BacklogPipelineTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final recommendation = ref.watch(backlogRecommendationProvider);
+    final lycorisState = ref.watch(lycorisNetProvider);
+    final recommendation = lycorisState.primary;
 
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -141,9 +143,18 @@ class BacklogPipelineTab extends ConsumerWidget {
 
         const SizedBox(height: 16),
 
-        // 2. Smart Backlog Recommender (On-demand ML pick, locked until status changes)
+        // 2. LycorisNet Top 3 Backlog Picks
         if (recommendation != null) ...[
-          _buildRecommendationCard(context, recommendation),
+          _buildRecommendationCard(
+            context,
+            ref,
+            recommendation,
+            isManuallyPinned: lycorisState.modelState.isHeroManuallyPinned,
+          ),
+          if (lycorisState.queue.length > 1) ...[
+            const SizedBox(height: 10),
+            _buildSecondaryQueueRow(context, lycorisState.queue.sublist(1)),
+          ],
           const SizedBox(height: 16),
         ],
 
@@ -227,12 +238,17 @@ class BacklogPipelineTab extends ConsumerWidget {
 
   Widget _buildRecommendationCard(
     BuildContext context,
-    BacklogRecommendation rec,
-  ) {
+    WidgetRef ref,
+    BacklogRecommendation rec, {
+    bool isManuallyPinned = false,
+  }) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final game = rec.game;
     final matchPercent = (rec.matchScore * 100).round();
+    final estHoursText = rec.estimatedHours != null
+        ? '~${rec.estimatedHours!.round()}h'
+        : null;
 
     return Card(
       elevation: 0,
@@ -249,7 +265,7 @@ class BacklogPipelineTab extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header row: label + match confidence pill
+              // Header row: LycorisNet label + controls + match pill
               Row(
                 children: [
                   Container(
@@ -267,23 +283,55 @@ class BacklogPipelineTab extends ConsumerWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'SMART BACKLOG PICK',
+                      'LYCORISNET • #1 PICK',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.labelSmall?.copyWith(
                         fontWeight: FontWeight.w800,
                         color: colorScheme.primary,
-                        letterSpacing: 0.6,
+                        letterSpacing: 0.5,
                       ),
                     ),
                   ),
+                  IconButton(
+                    icon: Icon(
+                      isManuallyPinned
+                          ? Icons.push_pin_rounded
+                          : Icons.push_pin_outlined,
+                      size: 17,
+                      color: isManuallyPinned
+                          ? colorScheme.primary
+                          : colorScheme.onSurfaceVariant,
+                    ),
+                    tooltip: isManuallyPinned ? 'Unpin pick' : 'Pin pick',
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                    onPressed: () =>
+                        ref.read(lycorisNetProvider.notifier).toggleManualPin(),
+                  ),
+                  IconButton(
+                    icon: Icon(
+                      Icons.psychology_outlined,
+                      size: 18,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                    tooltip: 'LycorisNet Insights',
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                    onPressed: () => LycorisNetInsightsSheet.show(context),
+                  ),
+                  const SizedBox(width: 4),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
                       color: colorScheme.primary.withAlpha(25),
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(color: colorScheme.primary.withAlpha(70)),
                     ),
                     child: Text(
-                      '$matchPercent% Match',
+                      '$matchPercent%',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w800,
@@ -359,7 +407,7 @@ class BacklogPipelineTab extends ConsumerWidget {
                           spacing: 6,
                           runSpacing: 6,
                           children: [
-                            // Predicted Enjoyment Badge
+                            // Predicted Enjoyment Badge with uncertainty band (±σ)
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 7,
@@ -382,7 +430,7 @@ class BacklogPipelineTab extends ConsumerWidget {
                                   ),
                                   const SizedBox(width: 3),
                                   Text(
-                                    'Est. ${rec.predictedRating.toStringAsFixed(1)}',
+                                    '${rec.snappedRating.toStringAsFixed(1)} ±${rec.uncertaintySigma.toStringAsFixed(1)}',
                                     style: TextStyle(
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.w800,
@@ -392,7 +440,29 @@ class BacklogPipelineTab extends ConsumerWidget {
                                 ],
                               ),
                             ),
-                            ...rec.matchingFactors.map(
+                            if (estHoursText != null)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: colorScheme.surfaceContainerHigh,
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                    color: colorScheme.outlineVariant.withAlpha(45),
+                                  ),
+                                ),
+                                child: Text(
+                                  estHoursText,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: colorScheme.secondary,
+                                  ),
+                                ),
+                              ),
+                            ...rec.matchingFactors.take(2).map(
                               (factor) => Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 7,
@@ -425,30 +495,156 @@ class BacklogPipelineTab extends ConsumerWidget {
 
               const SizedBox(height: 14),
 
-              // Action CTA
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.tonalIcon(
-                  onPressed: () => _openDossier(context, game.id),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: colorScheme.primary.withAlpha(30),
-                    foregroundColor: colorScheme.primary,
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
+              // Action CTA + feedback controls
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      onPressed: () {
+                        ref.read(lycorisNetProvider.notifier).acceptPick(rec);
+                        _openDossier(context, game.id);
+                      },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: colorScheme.primary.withAlpha(30),
+                        foregroundColor: colorScheme.primary,
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                      label: const Text(
+                        'Start Playing Next',
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                      ),
                     ),
                   ),
-                  icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                  label: const Text(
-                    'Start Playing Next',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                  const SizedBox(width: 8),
+                  IconButton.filledTonal(
+                    onPressed: () =>
+                        ref.read(lycorisNetProvider.notifier).snoozeGame(rec),
+                    tooltip: 'Not now (snooze 14d)',
+                    style: IconButton.styleFrom(
+                      backgroundColor: colorScheme.surfaceContainerHigh,
+                      foregroundColor: colorScheme.onSurfaceVariant,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    icon: const Icon(Icons.snooze_rounded, size: 18),
                   ),
-                ),
+                  const SizedBox(width: 6),
+                  IconButton.filledTonal(
+                    onPressed: () =>
+                        ref.read(lycorisNetProvider.notifier).lessLikeThis(rec),
+                    tooltip: 'Less like this',
+                    style: IconButton.styleFrom(
+                      backgroundColor: colorScheme.surfaceContainerHigh,
+                      foregroundColor: colorScheme.onSurfaceVariant,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    icon: const Icon(Icons.thumb_down_outlined, size: 17),
+                  ),
+                ],
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildSecondaryQueueRow(
+    BuildContext context,
+    List<BacklogRecommendation> secondary,
+  ) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Row(
+      children: [
+        for (int i = 0; i < secondary.length; i++) ...[
+          if (i > 0) const SizedBox(width: 10),
+          Expanded(
+            child: Builder(
+              builder: (context) {
+                final rec = secondary[i];
+                final rankNumber = i + 2;
+                final accent = i == 0
+                    ? colorScheme.secondary
+                    : colorScheme.primary;
+                return Card(
+                  elevation: 0,
+                  margin: EdgeInsets.zero,
+                  color: colorScheme.surfaceContainer,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: BorderSide(color: accent.withAlpha(65)),
+                  ),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => _openDossier(context, rec.game.id),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.star_outline_rounded,
+                                size: 13,
+                                color: accent,
+                              ),
+                              const SizedBox(width: 5),
+                              Expanded(
+                                child: Text(
+                                  '#$rankNumber PICK',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: accent,
+                                    letterSpacing: 0.4,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            rec.game.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: colorScheme.onSurface,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            '${rec.snappedRating.toStringAsFixed(1)} ±${rec.uncertaintySigma.toStringAsFixed(1)}'
+                            '${rec.estimatedHours != null ? ' • ~${rec.estimatedHours!.round()}h' : ''}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                              fontSize: 10.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ],
     );
   }
 

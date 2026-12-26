@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/utils/currency_helper.dart';
 import '../../../../core/utils/text_field_helper.dart';
 import '../../../../core/utils/time_normalizer.dart';
+import '../../../analytics/domain/models/lycoris_net_features.dart';
+import '../../../analytics/presentation/controllers/lycoris_net_providers.dart';
 import '../../../home/presentation/controllers/home_tabs_notifier.dart';
 import '../../../sync/presentation/controllers/settings_notifier.dart';
 import '../../../tracker/domain/models/game_entry.dart';
@@ -531,6 +533,20 @@ class _GameIntakeScreenState extends ConsumerState<GameIntakeScreen> {
                         context,
                         gameTitle: widget.game.title,
                         coverUrl: widget.game.coverBigUrl,
+                        onDimensionsSaved: (dims) {
+                          final key = widget.game.id > 0
+                              ? 'igdb_${widget.game.id}'
+                              : 'title_${widget.game.title.trim().toLowerCase()}';
+                          ref
+                              .read(lycorisNetRepositoryProvider)
+                              .saveDimensionRatings(
+                                DimensionRatings(
+                                  canonicalKey: key,
+                                  scores: dims,
+                                  updatedAt: DateTime.now().toUtc(),
+                                ),
+                              );
+                        },
                       );
                       if (score != null && score > 0) {
                         setState(() => _rating = score);

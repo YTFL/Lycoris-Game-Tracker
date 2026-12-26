@@ -4,6 +4,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:googleapis/drive/v3.dart' as drive;
 import 'package:hive/hive.dart';
 import '../../../core/constants/api_constants.dart';
+import '../../analytics/data/lycoris_net_repository.dart';
 import '../../tracker/domain/models/game_entry.dart';
 
 class DriveSyncService {
@@ -111,18 +112,27 @@ class DriveSyncService {
   }
 
   /// Exports local Hive entries to standard Lycoris JSON payload string
-  String createBackupPayload(Box<GameEntry> box) {
+  String createBackupPayload(
+    Box<GameEntry> box, {
+    LycorisNetRepository? lycorisNetRepository,
+  }) {
     final entries = box.values.map((e) => e.toJson()).toList();
     return jsonEncode({
       'app': 'Lycoris',
       'schemaVersion': ApiConstants.schemaVersion,
       'exportedAt': DateTime.now().toIso8601String(),
       'games': entries,
+      if (lycorisNetRepository != null)
+        'lycorisNet': lycorisNetRepository.exportSyncPayload(),
     });
   }
 
   /// Applies Last-Write-Wins (LWW) merge from raw JSON payload into the local Hive box
-  Future<int> mergeBackupPayload(String rawJson, Box<GameEntry> box) async {
+  Future<int> mergeBackupPayload(
+    String rawJson,
+    Box<GameEntry> box, {
+    LycorisNetRepository? lycorisNetRepository,
+  }) async {
     final Map<String, dynamic> decoded = jsonDecode(rawJson) as Map<String, dynamic>;
     final gamesList = decoded['games'] as List<dynamic>? ?? [];
 
@@ -137,12 +147,23 @@ class DriveSyncService {
         mergedCount++;
       }
     }
+
+    if (lycorisNetRepository != null && decoded['lycorisNet'] is Map) {
+      await lycorisNetRepository.mergeSyncPayload(
+        decoded['lycorisNet'] as Map<dynamic, dynamic>,
+      );
+    }
+
     return mergedCount;
   }
 
   /// Uploads backup payload to the user visible Google Drive 'Lycoris' folder.
   /// Set [interactiveIfNeeded] to true for manual buttons in Settings; false for automated background sync.
-  Future<bool> backupToDrive(Box<GameEntry> box, {bool interactiveIfNeeded = false}) async {
+  Future<bool> backupToDrive(
+    Box<GameEntry> box, {
+    bool interactiveIfNeeded = false,
+    LycorisNetRepository? lycorisNetRepository,
+  }) async {
     try {
       final driveApi = await getDriveClient(interactiveIfNeeded: interactiveIfNeeded);
       if (driveApi == null) return false;
@@ -150,7 +171,10 @@ class DriveSyncService {
       final folderId = await _getOrCreateBackupFolder(driveApi);
       if (folderId == null) return false;
 
-      final payload = createBackupPayload(box);
+      final payload = createBackupPayload(
+        box,
+        lycorisNetRepository: lycorisNetRepository,
+      );
       final fileContent = utf8.encode(payload);
       final media = drive.Media(
         Stream.value(fileContent),
@@ -184,7 +208,11 @@ class DriveSyncService {
 
   /// Restores backup from Google Drive 'Lycoris' folder with LWW delta merge.
   /// Set [interactiveIfNeeded] to true for manual buttons in Settings; false for automated background sync.
-  Future<int> restoreFromDrive(Box<GameEntry> box, {bool interactiveIfNeeded = true}) async {
+  Future<int> restoreFromDrive(
+    Box<GameEntry> box, {
+    bool interactiveIfNeeded = true,
+    LycorisNetRepository? lycorisNetRepository,
+  }) async {
     try {
       final driveApi = await getDriveClient(interactiveIfNeeded: interactiveIfNeeded);
       if (driveApi == null) return 0;
@@ -212,7 +240,11 @@ class DriveSyncService {
       }
 
       final rawJson = utf8.decode(dataStore);
-      return await mergeBackupPayload(rawJson, box);
+      return await mergeBackupPayload(
+        rawJson,
+        box,
+        lycorisNetRepository: lycorisNetRepository,
+      );
     } catch (_) {
       return 0;
     }

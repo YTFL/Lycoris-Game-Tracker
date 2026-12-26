@@ -6,6 +6,9 @@ import '../../../../core/utils/currency_helper.dart';
 import '../../../../core/utils/text_field_helper.dart';
 import '../../../../core/utils/time_normalizer.dart';
 import '../../../../core/utils/value_metric_evaluator.dart';
+import '../../../analytics/domain/models/lycoris_net_features.dart';
+import '../../../analytics/domain/services/lycoris_net_feature_extractor.dart';
+import '../../../analytics/presentation/controllers/lycoris_net_providers.dart';
 import '../../../sync/presentation/controllers/settings_notifier.dart';
 import '../../../home/presentation/controllers/home_tabs_notifier.dart';
 import '../../domain/models/game_entry.dart';
@@ -249,6 +252,18 @@ class _DossierScreenState extends ConsumerState<DossierScreen> {
                             context,
                             gameTitle: game.title,
                             coverUrl: game.coverUrl,
+                            onDimensionsSaved: (dims) {
+                              ref
+                                  .read(lycorisNetRepositoryProvider)
+                                  .saveDimensionRatings(
+                                    DimensionRatings(
+                                      canonicalKey: LycorisNetFeatureExtractor
+                                          .canonicalKeyFor(game),
+                                      scores: dims,
+                                      updatedAt: DateTime.now().toUtc(),
+                                    ),
+                                  );
+                            },
                           );
                           if (score != null && score > 0) {
                             setDialogState(() => currentRating = score);

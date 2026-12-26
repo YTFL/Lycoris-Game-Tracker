@@ -11,19 +11,23 @@ import '../../../rankings/domain/models/comparison_metric.dart';
 class HelpMeRateSheet extends StatefulWidget {
   final String gameTitle;
   final String? coverUrl;
+  final ValueChanged<Map<String, int>>? onDimensionsSaved;
 
   const HelpMeRateSheet({
     super.key,
     required this.gameTitle,
     this.coverUrl,
+    this.onDimensionsSaved,
   });
 
   /// Static helper to display the sheet as a modal bottom sheet.
   /// Returns the computed rating rounded to the nearest 0.5, or null if dismissed.
+  /// When [onDimensionsSaved] is provided, persists the individual 9-dimension scores.
   static Future<double?> show(
     BuildContext context, {
     required String gameTitle,
     String? coverUrl,
+    ValueChanged<Map<String, int>>? onDimensionsSaved,
   }) {
     return showModalBottomSheet<double>(
       context: context,
@@ -32,6 +36,7 @@ class HelpMeRateSheet extends StatefulWidget {
       builder: (ctx) => HelpMeRateSheet(
         gameTitle: gameTitle,
         coverUrl: coverUrl,
+        onDimensionsSaved: onDimensionsSaved,
       ),
     );
   }
@@ -235,7 +240,16 @@ class _HelpMeRateSheetState extends State<HelpMeRateSheet> {
                 Expanded(
                   child: FilledButton(
                     onPressed: currentScore > 0
-                        ? () => Navigator.pop(context, currentScore)
+                        ? () {
+                            if (widget.onDimensionsSaved != null) {
+                              final saved = <String, int>{};
+                              _scores.forEach((metric, value) {
+                                if (value > 0) saved[metric.key] = value;
+                              });
+                              widget.onDimensionsSaved!(saved);
+                            }
+                            Navigator.pop(context, currentScore);
+                          }
                         : null,
                     style: FilledButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),

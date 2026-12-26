@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/storage/hive_registrar.dart';
+import '../../../analytics/data/lycoris_net_repository.dart';
+import '../../../analytics/presentation/controllers/lycoris_net_providers.dart';
 import '../../../search/data/igdb_cache_service.dart';
 import '../../../search/data/igdb_service.dart';
 import '../../../tracker/presentation/controllers/library_notifier.dart';
@@ -40,11 +42,13 @@ final backupCoordinatorProvider = Provider<BackupCoordinator>((ref) {
   final settingsRepo = ref.watch(settingsRepositoryProvider);
   final offlineService = ref.watch(offlineBackupServiceProvider);
   final driveService = ref.watch(driveSyncServiceProvider);
+  final lycorisNetRepo = ref.watch(lycorisNetRepositoryProvider);
   final coordinator = BackupCoordinator(
     settingsRepo: settingsRepo,
     offlineService: offlineService,
     driveService: driveService,
     gamesBox: HiveRegistrar.gamesBox,
+    lycorisNetRepository: lycorisNetRepo,
   );
   ref.onDispose(() => coordinator.dispose());
   return coordinator;
@@ -139,7 +143,14 @@ final settingsNotifierProvider =
   final driveService = ref.watch(driveSyncServiceProvider);
   final offlineService = ref.watch(offlineBackupServiceProvider);
   final coordinator = ref.watch(backupCoordinatorProvider);
-  return SettingsNotifier(settingsRepo, driveService, offlineService, coordinator);
+  final lycorisNetRepo = ref.watch(lycorisNetRepositoryProvider);
+  return SettingsNotifier(
+    settingsRepo,
+    driveService,
+    offlineService,
+    coordinator,
+    lycorisNetRepo,
+  );
 });
 
 class SettingsNotifier extends StateNotifier<SettingsState> {
@@ -147,13 +158,15 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
   final DriveSyncService _driveService;
   final OfflineBackupService _offlineService;
   final BackupCoordinator _coordinator;
+  final LycorisNetRepository? _lycorisNetRepo;
 
   SettingsNotifier(
     this._settingsRepo,
     this._driveService,
     this._offlineService,
-    this._coordinator,
-  ) : super(SettingsState(
+    this._coordinator, [
+    this._lycorisNetRepo,
+  ]) : super(SettingsState(
           workerProxyUrl: _settingsRepo.workerProxyUrl,
           twitchClientId: _settingsRepo.twitchClientId,
           twitchBearerToken: _settingsRepo.twitchBearerToken,
@@ -265,6 +278,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     final success = await _driveService.backupToDrive(
       HiveRegistrar.gamesBox,
       interactiveIfNeeded: true,
+      lycorisNetRepository: _lycorisNetRepo,
     );
     final now = DateTime.now();
     final signedIn = await _driveService.isSignedIn();
@@ -297,6 +311,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
       final restoredCount = await _driveService.restoreFromDrive(
         HiveRegistrar.gamesBox,
         interactiveIfNeeded: true,
+        lycorisNetRepository: _lycorisNetRepo,
       );
       final now = DateTime.now();
       await _settingsRepo.setLastSyncedAt(now);
@@ -379,6 +394,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
         filePath: filePath,
         box: HiveRegistrar.gamesBox,
         driveSyncService: _driveService,
+        lycorisNetRepository: _lycorisNetRepo,
         fileName: fileName,
         folderUri: folderUri,
       );
@@ -395,14 +411,21 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
   }
 
   String exportToJson() {
-    return _driveService.createBackupPayload(HiveRegistrar.gamesBox);
+    return _driveService.createBackupPayload(
+      HiveRegistrar.gamesBox,
+      lycorisNetRepository: _lycorisNetRepo,
+    );
   }
 
   Future<int> importFromJson(String jsonString) async {
     state = state.copyWith(isSyncing: true, syncStatusMessage: 'Importing JSON payload...');
     _coordinator.pauseAutoBackup();
     try {
-      final count = await _driveService.mergeBackupPayload(jsonString, HiveRegistrar.gamesBox);
+      final count = await _driveService.mergeBackupPayload(
+        jsonString,
+        HiveRegistrar.gamesBox,
+        lycorisNetRepository: _lycorisNetRepo,
+      );
       state = state.copyWith(
         isSyncing: false,
         syncStatusMessage: 'Imported $count entries via LWW merge.',

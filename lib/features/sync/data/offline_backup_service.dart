@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
 import 'package:path/path.dart' as p;
 import '../../../core/constants/api_constants.dart';
+import '../../analytics/data/lycoris_net_repository.dart';
 import '../../tracker/domain/models/game_entry.dart';
 import 'drive_sync_service.dart';
 import 'saf_storage_service.dart';
@@ -39,13 +40,18 @@ class OfflineBackupService {
   static const String tempBackupFileName = '.lycoris_backup_current.json.tmp';
 
   /// Generates the standard Lycoris backup JSON string
-  String createBackupPayload(Box<GameEntry> box) {
+  String createBackupPayload(
+    Box<GameEntry> box, {
+    LycorisNetRepository? lycorisNetRepository,
+  }) {
     final entries = box.values.map((e) => e.toJson()).toList();
     return jsonEncode({
       'app': 'Lycoris',
       'schemaVersion': ApiConstants.schemaVersion,
       'exportedAt': DateTime.now().toIso8601String(),
       'games': entries,
+      if (lycorisNetRepository != null)
+        'lycorisNet': lycorisNetRepository.exportSyncPayload(),
     });
   }
 
@@ -77,8 +83,12 @@ class OfflineBackupService {
   Future<bool> createBackup({
     required String directoryPath,
     required Box<GameEntry> box,
+    LycorisNetRepository? lycorisNetRepository,
   }) async {
-    final payload = createBackupPayload(box);
+    final payload = createBackupPayload(
+      box,
+      lycorisNetRepository: lycorisNetRepository,
+    );
 
     if (directoryPath.startsWith('content://')) {
       return await SafStorageService.rotateAndSaveBackup(
@@ -197,6 +207,7 @@ class OfflineBackupService {
     required String filePath,
     required Box<GameEntry> box,
     required DriveSyncService driveSyncService,
+    LycorisNetRepository? lycorisNetRepository,
     String? folderUri,
     String? fileName,
   }) async {
@@ -219,6 +230,10 @@ class OfflineBackupService {
       rawJson = await file.readAsString();
     }
 
-    return await driveSyncService.mergeBackupPayload(rawJson, box);
+    return await driveSyncService.mergeBackupPayload(
+      rawJson,
+      box,
+      lycorisNetRepository: lycorisNetRepository,
+    );
   }
 }

@@ -1,11 +1,14 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../analytics/domain/models/lycoris_net_features.dart';
+import '../../../analytics/presentation/controllers/lycoris_net_providers.dart';
 import '../../../tracker/presentation/widgets/help_me_rate_sheet.dart';
 import '../../domain/models/canonical_game.dart';
 
 /// Modal bottom sheet presented before ranking comparisons begin if any
 /// of the games being ranked do not have a personal rating yet.
-class PreRankRatingSheet extends StatefulWidget {
+class PreRankRatingSheet extends ConsumerStatefulWidget {
   final CanonicalGame game;
 
   const PreRankRatingSheet({
@@ -27,10 +30,10 @@ class PreRankRatingSheet extends StatefulWidget {
   }
 
   @override
-  State<PreRankRatingSheet> createState() => _PreRankRatingSheetState();
+  ConsumerState<PreRankRatingSheet> createState() => _PreRankRatingSheetState();
 }
 
-class _PreRankRatingSheetState extends State<PreRankRatingSheet> {
+class _PreRankRatingSheetState extends ConsumerState<PreRankRatingSheet> {
   double _currentRating = 7.0;
 
   @override
@@ -198,6 +201,15 @@ class _PreRankRatingSheetState extends State<PreRankRatingSheet> {
                     context,
                     gameTitle: widget.game.title,
                     coverUrl: widget.game.coverUrl,
+                    onDimensionsSaved: (dims) {
+                      ref.read(lycorisNetRepositoryProvider).saveDimensionRatings(
+                            DimensionRatings(
+                              canonicalKey: widget.game.canonicalKey,
+                              scores: dims,
+                              updatedAt: DateTime.now().toUtc(),
+                            ),
+                          );
+                    },
                   );
                   if (score != null && score > 0) {
                     setState(() {

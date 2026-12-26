@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import '../../../core/constants/api_constants.dart';
+import '../../analytics/domain/models/lycoris_net_features.dart';
 import 'igdb_cache_service.dart';
 
 class IGDBSearchResult {
@@ -261,7 +262,11 @@ class IGDBService {
         : 'where parent_game = null & version_parent = null;\n';
 
     final apicalypseQuery = '''
-fields name, summary, cover.image_id, genres.name, first_release_date;
+fields name, summary, cover.image_id, genres.name, first_release_date,
+       themes.name, player_perspectives.name, game_modes.name, keywords.name,
+       aggregated_rating, total_rating, total_rating_count,
+       involved_companies.company.name, involved_companies.developer,
+       involved_companies.publisher, collection.name;
 search "$sanitizedQuery";
 ${whereClause}limit $limit;
 ''';
@@ -390,5 +395,43 @@ limit 1;
       debugPrint('[IGDBService] fetchGameDlcs failed for id $parentIgdbId: $e');
     }
     return [];
+  }
+
+  /// Batched extended metadata fetch for LycorisNet feature enrichment.
+  /// Queries up to 50 IGDB IDs per request through the existing Cloudflare KV
+  /// proxy (90-day cached) and skips cleanly on network errors/offline.
+  Future<List<GameFeatureMetadata>> fetchExtendedMetadataByIds(
+    List<int> igdbIds,
+  ) async {
+    final uniqueIds = igdbIds.where((id) => id > 0).toSet().toList();
+    if (uniqueIds.isEmpty) return const [];
+
+    final collected = <GameFeatureMetadata>[];
+    for (int offset = 0; offset < uniqueIds.length; offset += 50) {
+      final end = min(offset + 50, uniqueIds.length);
+      final chunk = uniqueIds.sublist(offset, end);
+      final idList = chunk.join(',');
+      final query = '''
+fields id, genres.name, themes.name, player_perspectives.name, game_modes.name,
+       keywords.name, first_release_date, aggregated_rating, total_rating,
+       total_rating_count, involved_companies.company.name,
+       involved_companies.developer, involved_companies.publisher,
+       collection.name;
+where id = ($idList);
+limit ${chunk.length};
+''';
+      try {
+        final rawList = await _postApicalypse(query);
+        for (final item in rawList) {
+          if (item is Map<String, dynamic>) {
+            final meta = GameFeatureMetadata.fromIgdbJson(item);
+            if (meta.igdbId > 0) collected.add(meta);
+          }
+        }
+      } catch (e) {
+        debugPrint('[IGDBService] fetchExtendedMetadataByIds failed: $e');
+      }
+    }
+    return collected;
   }
 }

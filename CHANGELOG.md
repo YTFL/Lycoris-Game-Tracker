@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.1.2] - 2026-12-26
+
+### Added
+- **LycorisNet Recommendation Engine (`v3.0`)**:
+  - Replaced the flat sparse recommender with a generalized, offline-first, two-headed **Weighted Ridge** model (`LycorisNetEngine`) using pure-Dart Cholesky solving and analytical Hat-matrix LOO-CV regularization auto-tuning.
+  - Added automated 6-group feature extraction (`LycorisNetFeatureExtractor`) across perspective/era, gameplay/modes, theme/atmosphere, critical/story craft, series/studio lineage, and value/context—with zero hardcoded single-user gates.
+  - Added progressive complexity staging (`Stage 0 → 3`) that unlocks learned pairwise group synergies at `N ≥ 25`, plus decoupled log-hours playtime prediction (Clock Head) and exact predictive variance (`±σ`).
+  - Integrated Regularized Bradley-Terry Elo rank weighting (`[1.50 .. 0.50]`), gentle recency decay, soft abandoned pseudo-labels, and frozen pre-play predictions for out-of-sample grading.
+- **Top 3 Backlog Picks UI & LycorisNet Insights**:
+  - Upgraded the **Backlog & Pipeline** tab to display your `#1 PICK` hero card (with pin, insights, snooze, and less-like-this actions) plus `#2 PICK` and `#3 PICK` cards.
+  - Added `LycorisNetInsightsSheet` showing validation metrics, learned positive/negative taste drivers, out-of-sample gradebook, optional user-editable **Exclude Tags** list (empty by default), and model reset.
+- **Extended IGDB Metadata, 9-Dim Rating Persistence & Sync**:
+  - Expanded `IGDBService` APICalypse queries and added batched `fetchExtendedMetadataByIds` (50 IDs/request, 90-day Cloudflare KV cached) for themes, perspectives, game modes, keywords, studios, collections, and consensus ratings.
+  - Added optional `onDimensionsSaved` callback on `HelpMeRateSheet` and wired it into `PreRankRatingSheet`, `GameIntakeScreen`, and `DossierScreen`.
+  - Added additive `lycoris_net` Hive JSON box (`LycorisNetRepository`) with Last-Write-Wins export/merge integrated into `DriveSyncService`, `OfflineBackupService`, `BackupCoordinator`, and `SettingsNotifier`.
+- **Unit & Integration Tests**:
+  - Added `test/unit/lycoris_net_test.dart` covering linear algebra accuracy, cold start, multi-archetype generalization, avoid list filtering, Stage 3 speed/Clock Head, sync roundtrip, and out-of-sample grading.
+
 ## [1.1.1] - 2026-12-11
 
 ### Added
