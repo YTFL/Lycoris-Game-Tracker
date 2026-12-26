@@ -43,3 +43,11 @@ Lycoris **v1.1.2** introduces **LycorisNet**, a generalized, offline-first, cont
   - Individual scores from **Help Me Rate** are now saved locally and fed into LycorisNet alongside the rounded star rating.
 - **Backup & Google Drive Sync**:
   - Added an additive `lycoris_net` Hive box included in Google Drive and offline JSON backups with Last-Write-Wins merging.
+
+---
+
+### 4. Toast Notification Fixes
+- **Improved Contrast**:
+  - Fixed unreadable white text on the **"Game added"** (as well as currency update and validation error) toast notifications by applying proper high-contrast `onPrimary` / `onError` foreground colors.
+- **Better Placement with Floating Add Game Button**:
+  - Toast notifications now appear directly above the bottom navigation bar and smoothly push the floating **Add Game** button upward when displayed.

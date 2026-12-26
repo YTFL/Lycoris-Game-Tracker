@@ -104,14 +104,14 @@ class LycorisApp extends StatelessWidget {
           ),
         ),
         snackBarTheme: SnackBarThemeData(
-          behavior: SnackBarBehavior.floating,
+          behavior: SnackBarBehavior.fixed,
           backgroundColor: materialYouColorScheme.surfaceContainerHighest,
           contentTextStyle: TextStyle(
             color: materialYouColorScheme.onSurface,
             fontWeight: FontWeight.w500,
           ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
             side: BorderSide(color: materialYouColorScheme.outlineVariant.withAlpha(80)),
           ),
         ),

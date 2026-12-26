@@ -132,7 +132,14 @@ class _GameIntakeScreenState extends ConsumerState<GameIntakeScreen> {
 
     messenger.showSnackBar(
       SnackBar(
-        content: Text('Added "${entry.title}" (${entry.storefront.label}) to Library!'),
+        behavior: SnackBarBehavior.fixed,
+        content: Text(
+          'Added "${entry.title}" (${entry.storefront.label}) to Library!',
+          style: TextStyle(
+            color: colorScheme.onPrimary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
         backgroundColor: colorScheme.primary,
       ),
     );

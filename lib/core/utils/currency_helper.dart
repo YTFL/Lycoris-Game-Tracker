@@ -310,7 +310,13 @@ class CurrencyHelper {
                                 ..clearSnackBars()
                                 ..showSnackBar(
                                   SnackBar(
-                                    content: Text('Display currency updated to ${opt.name}!'),
+                                    content: Text(
+                                      'Display currency updated to ${opt.name}!',
+                                      style: TextStyle(
+                                        color: colorScheme.onPrimary,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
                                     backgroundColor: colorScheme.primary,
                                   ),
                                 );

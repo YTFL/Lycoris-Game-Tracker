@@ -72,7 +72,13 @@ class _ManualGameModalState extends ConsumerState<ManualGameModal> {
     if (title.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Please enter a game title'),
+          content: Text(
+            'Please enter a game title',
+            style: TextStyle(
+              color: colorScheme.onError,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
           backgroundColor: colorScheme.error,
         ),
       );
@@ -82,7 +88,13 @@ class _ManualGameModalState extends ConsumerState<ManualGameModal> {
     if (_selectedStorefront == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Please select a Storefront / Platform'),
+          content: Text(
+            'Please select a Storefront / Platform',
+            style: TextStyle(
+              color: colorScheme.onError,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
           backgroundColor: colorScheme.error,
         ),
       );
@@ -92,7 +104,13 @@ class _ManualGameModalState extends ConsumerState<ManualGameModal> {
     if (_selectedStatus == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Please select a Play Status'),
+          content: Text(
+            'Please select a Play Status',
+            style: TextStyle(
+              color: colorScheme.onError,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
           backgroundColor: colorScheme.error,
         ),
       );

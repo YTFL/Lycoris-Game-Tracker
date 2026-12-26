@@ -25,6 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Unit & Integration Tests**:
   - Added `test/unit/lycoris_net_test.dart` covering linear algebra accuracy, cold start, multi-archetype generalization, avoid list filtering, Stage 3 speed/Clock Head, sync roundtrip, and out-of-sample grading.
 
+### Fixed
+- **Toast Notification Contrast & Positioning**:
+  - Fixed unreadable white text on primary/error-colored `SnackBar` notifications (`Added ... to Library!`, currency update, and manual game validation errors) by using `colorScheme.onPrimary` / `colorScheme.onError` for proper contrast.
+  - Switched global `snackBarTheme` behavior to `SnackBarBehavior.fixed` so toast notifications dock directly above the bottom navigation bar and smoothly push the floating **Add Game** button up above the toast instead of appearing above it.
+
 ## [1.1.1] - 2026-12-11
 
 ### Added
